@@ -371,7 +371,7 @@ function classiIn(txt){
  const rs=/(?<![\wà-ú\/.,])([1-5])[\^°]?(?!(?:OSS|ATA|FSL|PCT|DSA|BES|PEI|PDP|PON|UDA|IIS|ITC)(?![A-Z]))([A-Z]{2,3})(?![A-Za-zà-ú0-9])/g;
  while((m=rs.exec(t))){const k=m[1]+m[2];if(!o.codes.has(k)){o.codes.add(k);o.win.push({w:t.slice(Math.max(0,m.index-50),m.index+60).trim(),codes:new Set([k]),anni:new Set()})}}
  o.tutti=RX_TUTTI.test(t);return o}
-const GENERALE=/sciopero|elezion|orario\s+(?:complet|delle\s+lezioni|definitiv|provvisori)|colloqui|ricevimento|calendario\s+scolastico|vacanz|chiusura|festivit|pagell|pagopa|assicurazion|libri\s+di\s+testo|comunica|deleghe|uscita\s+anticipata|ingresso|assenze|giustific/i;
+const GENERALE=/sciopero|\belezion|orario\s+(?:complet|delle\s+lezioni|definitiv|provvisori)|colloqui|ricevimento|calendario\s+scolastico|vacanz|chiusura|festivit|pagell|pagopa|assicurazion|libri\s+di\s+testo|deleghe|uscita\s+anticipata|ingresso|assenze|giustific/i;
 function rilevanza(text,cls,ind,opt){opt=opt||{};
  const t=lettore(text).s,f=filtro(t);
  if(f.soloStaff)return{ok:false,v:"staff",why:"Probabile solo personale"};

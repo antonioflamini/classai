@@ -41,7 +41,7 @@ RX_BARE = re.compile(r"(?<![\w./])([1-5])\s?[\^°](?!\s?[A-Z])")
 RX_WIN = re.compile(r"\bclass[ei]\b|\bsezion[ei]\b|\btriennio\b|\bbiennio\b|\btutt[ei]\s+le\s+(?:prim|second|terz|quart|quint)e\b", re.I)
 RX_WIN2 = re.compile(r"\b(?:[dDaAnN]ell[ae]|[aA]ll[ae]|[dD]all[ae])\s+(?=(?:[1-5]\s?[\^°]?\s?|(?:III|II|IV|I|V)\s?[\^°]\s?)[A-Z])")   # "della 3^A", "alla III B": maiuscole significative
 RX_STUCK = re.compile(r"(?<![\wà-ú/.,])([1-5])[\^°]?" + NOSIG + r"([A-Z]{2,3})(?![A-Za-zà-ú0-9])")
-GENERALE = re.compile(r"sciopero|elezion|orario\s+(?:complet|delle\s+lezioni|definitiv|provvisori)|colloqui|ricevimento|calendario\s+scolastico|vacanz|chiusura|festivit|pagell|pagopa|assicurazion|libri\s+di\s+testo|comunica|deleghe|uscita\s+anticipata|ingresso|assenze|giustific", re.I)
+GENERALE = re.compile(r"sciopero|\belezion|orario\s+(?:complet|delle\s+lezioni|definitiv|provvisori)|colloqui|ricevimento|calendario\s+scolastico|vacanz|chiusura|festivit|pagell|pagopa|assicurazion|libri\s+di\s+testo|deleghe|uscita\s+anticipata|ingresso|assenze|giustific", re.I)
 
 def classi_parse(w, codes, anni):
     n0 = len(codes) + len(anni)

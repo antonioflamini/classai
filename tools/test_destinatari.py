@@ -33,6 +33,9 @@ CASI = [
     ("Le classi terze OSS svolgeranno il tirocinio.", "3AS", "", [], False, None, "anno"),
     ("Alla classe 3A.", "3AS", "", [], False, None, "altre"),
     ("Gli studenti delle classi 1AS, 2AS, 3AS, 4AS e 5AS sono convocati in aula magna.", "3AS", "", [], False, None, "mia"),
+    # casi reali che avevano ingannato le regole ("Selezione" contiene "elezion", "Comunicazione" contiene "comunica")
+    ("Erasmus+ Group Mobility – Selezione n. 12 studenti per mobilità di gruppo", "3AS", "", [], True, None, "verifica"),
+    ("Comunicazione esami di certificazione LanguageCert – 24 novembre", "3AS", "", [], True, None, "verifica"),
 ]
 
 if __name__ == "__main__":
