@@ -36,6 +36,8 @@ CASI = [
     # casi reali che avevano ingannato le regole ("Selezione" contiene "elezion", "Comunicazione" contiene "comunica")
     ("Erasmus+ Group Mobility – Selezione n. 12 studenti per mobilità di gruppo", "3AS", "", [], True, None, "verifica"),
     ("Comunicazione esami di certificazione LanguageCert – 24 novembre", "3AS", "", [], True, None, "verifica"),
+    ("Assemblea degli studenti – 17 dicembre 2026", "3AS", "", [], True, None, "tutti"),
+    ("Assemblea d'istituto del mese di gennaio", "3AS", "", [], True, None, "tutti"),
 ]
 
 if __name__ == "__main__":

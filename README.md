@@ -58,3 +58,13 @@ Aree con login (registro elettronico) non leggibili; siti che bloccano i robot (
 - Quando carichi un PDF il verdetto compare subito («🚫 È per 3F, 4E, 4F: non per la 3AS») e la scheda si sposta da sola fuori da "Per te" se non ti riguarda.
 - Nei gruppi Telegram di classe ogni novità ha la riga con il verdetto. Stesse regole nell'app e negli script; prova: `python tools/test_destinatari.py` (26 casi).
 - Limite: sul sito Spaggiari i PDF restano bloccati ai programmi, quindi senza caricamento il verdetto si basa sul titolo (🔍 quando il titolo non nomina classi).
+
+## "Da fare": non sfugge nulla (03/12/2026)
+- Nuova scheda **✅ Da fare** (si apre per prima, con il contatore): 📤 circolari da inviare al gruppo · 🔍 da verificare (classi solo nel PDF: caricalo) · ⏰ scadenze ed eventi dei prossimi 7 giorni. Ogni voce resta finché non la gestisci.
+- **Segnata da sola come inviata** quando usi *Copia* o *Apri in WhatsApp* dalla bozza; altrimenti «✓ Fatto». «↩ Annulla» la rimette in elenco. Gli eventi già passati spariscono da soli. Lo stato resta solo sul telefono.
+- **📣 Prepara promemoria** per le scadenze: messaggio WhatsApp pronto (OGGI/DOMANI, data, cosa fare, link).
+- **Rettifiche**: se esce una rettifica di una circolare che hai già inviato, l'elenco ti avvisa di correggere nel gruppo.
+- Il saluto e il comando vocale **"da fare"** («cosa devo fare», «cosa manca») riassumono tutto.
+- **Assemblee degli studenti/d'istituto**: 👥 probabilmente per tutte le classi, con l'invito a controllare turni e orari nel PDF.
+- **Telegram del lunedì**: oltre alla settimana, l'elenco delle circolari recenti 🔍 da verificare con il link all'app.
+- Al primo uso l'elenco parte dalle ultime 2 settimane; «Segna tutto come già gestito» azzera l'arretrato.

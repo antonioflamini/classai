@@ -62,7 +62,7 @@ ol,ul{padding-left:20px;margin:6px 0}
 <div class="hud" id="hud"><div class="orb" id="orb"><i></i><i></i><i></i><div class="core"></div></div>
 <div class="hn" id="hn">C L A S S A I</div><div class="hmsg" id="hmsg">Avvio…</div>
 <div class="hrow"><button id="mic">🎙️ Parla</button><input id="cmd" placeholder="…o scrivi: novità, scadenze, aiuto" enterkeyhint="send" aria-label="Comando"><button id="snd" aria-label="Invia">➤</button></div>
-<div class="chips" id="chips"><button>novità</button><button>calendario</button><button>scadenze</button><button>riassumi</button><button>prepara il messaggio</button><button>📄 carica circolare</button><button>aiuto</button><button>impostazioni</button></div>
+<div class="chips" id="chips"><button>da fare</button><button>novità</button><button>calendario</button><button>scadenze</button><button>riassumi</button><button>prepara il messaggio</button><button>📄 carica circolare</button><button>aiuto</button><button>impostazioni</button></div>
 <div class="hlog" id="hlog"></div></div>
 <div class="card" id="quick" hidden style="border:2px solid var(--ac)">
 <h2 id="qh">📄 Carica la circolare</h2><p class="note" id="qt"></p>
@@ -80,7 +80,7 @@ ol,ul{padding-left:20px;margin:6px 0}
 <p class="note">Resta solo su questo telefono, non viene pubblicata. Le circolari lette dal sito hanno già il riassunto AI quando possibile; la chiave serve per quelle che carichi tu.</p>
 <div class="btns"><button id="sv">Salva e inizia</button></div><p class="er" id="serr"></p></div>
 <div class="card" id="req" hidden><h2>📨 Attiva il monitoraggio della tua scuola</h2><p class="note">La tua scuola non è ancora nell’elenco. Invia questa richiesta a chi gestisce ClassAI: la aggiungerà in pochi minuti. Intanto puoi incollare le circolari a mano.</p><pre id="snip" style="white-space:pre-wrap;font-size:.8rem"></pre><div class="btns"><button id="cps">Copia</button><button class="sec" id="wps">Invia su WhatsApp</button></div></div>
-<div class="card" id="feed"><h2>📡 Dal sito della scuola</h2><p class="note" id="sinfo"></p><div class="btns" id="tabs"><button class="sec" data-t="mine">Per te</button><button class="sec" data-t="dl">Calendario</button><button class="sec" data-t="all">Tutto</button></div><div id="fl"></div></div>
+<div class="card" id="feed"><h2>📡 Dal sito della scuola</h2><p class="note" id="sinfo"></p><div class="btns" id="tabs"><button class="sec" data-t="todo">✅ Da fare</button><button class="sec" data-t="mine">Per te</button><button class="sec" data-t="dl">Calendario</button><button class="sec" data-t="all">Tutto</button></div><div id="fl"></div></div>
 <details class="card"><summary>✍️ Bozza manuale (incolla una circolare)</summary>
 <div>
 <div class="row">
@@ -267,7 +267,7 @@ function redattore(f,e,s){
 /* ---------- UI ---------- */
 function row(ico,t,d,c){const el=document.createElement("div");el.className="ag";const i=document.createElement("div");i.textContent=ico;const w=document.createElement("div");const b=document.createElement("b");b.textContent=t;if(c)b.className=c;const sp=document.createElement("span");sp.textContent=d;w.append(b,sp);el.append(i,w);$("log").append(el)}
 let forza=false;
-$("go").onclick=()=>{
+$("go").onclick=()=>{window.DRAFTKEY=window.CURIT?CURIT.id:null;
  const raw=$("in").value;if(raw.trim().length<30){alert("Incolla il testo di una circolare (almeno qualche frase).");return}
  $("log").textContent="";$("pipe").hidden=false;$("res").hidden=true;$("vf").hidden=true;
  const l=lettore(raw);row("📖","Agente Lettore","Normalizzato il testo: "+l.parole+" parole.");
@@ -288,6 +288,8 @@ $("go").onclick=()=>{
 };
 $("cp").onclick=async()=>{try{await navigator.clipboard.writeText($("out").value);$("cp").textContent="Copiato ✔"}catch(e){$("out").select();document.execCommand("copy");$("cp").textContent="Copiato ✔"}setTimeout(()=>$("cp").textContent="Copia",1800)};
 $("wh").onclick=()=>window.open("https://wa.me/?text="+encodeURIComponent($("out").value),"_blank","noopener");
+const markSent=()=>{const k=window.DRAFTKEY;if(!k||(ST()[k]||{}).s==="inviata")return;stSet(k,"inviata");render();log("ClassAI: segnata come inviata al gruppo (puoi annullare dalla scheda).","a")};
+$("cp").addEventListener("click",markSent);$("wh").addEventListener("click",markSent);
 
 /* ---------- RIASSUNTO AI (a parte dal messaggio) ---------- */
 const AI_MODELS=["gemini-3.5-flash-lite","gemini-3.8-flash","gemini-2.5-flash-lite"];
@@ -372,6 +374,7 @@ function classiIn(txt){
  while((m=rs.exec(t))){const k=m[1]+m[2];if(!o.codes.has(k)){o.codes.add(k);o.win.push({w:t.slice(Math.max(0,m.index-50),m.index+60).trim(),codes:new Set([k]),anni:new Set()})}}
  o.tutti=RX_TUTTI.test(t);return o}
 const GENERALE=/sciopero|\belezion|orario\s+(?:complet|delle\s+lezioni|definitiv|provvisori)|colloqui|ricevimento|calendario\s+scolastico|vacanz|chiusura|festivit|pagell|pagopa|assicurazion|libri\s+di\s+testo|deleghe|uscita\s+anticipata|ingresso|assenze|giustific/i;
+const ASSEMBLEA=/assemblea\s+(?:degli\s+student|d['’]\s?istituto|di\s+istituto|studentesc)/i;
 function rilevanza(text,cls,ind,opt){opt=opt||{};
  const t=lettore(text).s,f=filtro(t);
  if(f.soloStaff)return{ok:false,v:"staff",why:"Probabile solo personale"};
@@ -390,6 +393,7 @@ function rilevanza(text,cls,ind,opt){opt=opt||{};
    else if(c.anni.has(y)&&!yc.length)r={ok:true,v:"anno",why:"Riguarda tutte le "+ANNOME[y]+", anche la "+U,prova:pr(x=>x.anni.has(y))};
    else r={ok:false,v:"altre",why:"È per "+lst+": non per la "+U,prova:pr(()=>1)}}}
  else if(c.tutti)r={ok:true,v:"tutti",why:"Per tutte le classi"+(c.ex.codes.size||c.ex.anni.size?" (con esclusioni)":""),prova:(t.match(RX_TUTTI)||[""])[0]};
+ else if(opt.soloTitolo&&ASSEMBLEA.test(t))r={ok:true,v:"tutti",why:"Probabilmente per tutte le classi: controlla turni e orari nel PDF"};
  else if(opt.soloTitolo)r=GENERALE.test(t)?{ok:true,v:"tutti",why:"Probabilmente per tutte le classi (argomento generale; il PDF non l’ho letto)"}:{ok:true,v:"verifica",why:"Classi non indicate nel titolo: carica il PDF per sapere se riguarda la tua classe"};
  else r={ok:true,v:"tutti",why:"Nessuna classe indicata: per tutte le famiglie"};
  r.classi=lst;
@@ -408,7 +412,7 @@ function collega(items){const sw=/rettific|integrazion|annull|sostitu|aggiorname
   items.forEach(b=>{if(b===a||(b.pub||"")>(a.pub||""))return;const sc=[...tk(b.title)].filter(w=>ta.has(w)).length+(dm&&b.title.includes(dm)?2:0);if(sc>bs){bs=sc;best=b}});
   if(best&&bs>=5){a.rettDi={id:best.id,title:best.title};best.sostDa={id:a.id,title:a.title}}})}
 /*ENDPURE*/
-let D={items:[]},CUR=[],CI=0,TAB="mine",voiceOn=true;window.OWNER="";
+let D={items:[]},CUR=[],CI=0,TAB="todo",voiceOn=true;window.OWNER="";
 const VICON={mia:"✅",anno:"✅",tutti:"👥",verifica:"🔍",altre:"🚫",staff:"🛑"};
 /* il titolo spesso dice le classi ("classe 1AS") anche quando il PDF no: lo unisco al testo se manca */
 const conTitolo=(it,tx)=>{tx=tx||"";const ti=it&&it.title?it.title.replace(/^Comunicazione n\. \d+:\s*/,""):"";return ti&&!tx.includes(ti.slice(0,40))?ti+". "+tx:tx};
@@ -438,7 +442,8 @@ function nuovi(){const l=ls("ca_last");return CUR.filter(x=>x.it.found>l)}
 function greet(){const h=new Date().getHours(),g=h<12?"Buongiorno":h<18?"Buon pomeriggio":"Buonasera",n=$("nm").value.trim();
  const sd=scadenze(D.items||[],$("cls").value,$("ind").value),nv=nuovi().length;
  let m=g+(n?", "+n:"")+". ";
- m+=!(D.items||[]).length?"Non ho ancora letto il sito: attendo il primo controllo automatico.":nv?"Ci sono "+nv+" comunicazioni nuove per te.":"Nessuna novità dall’ultima volta.";
+ m+=!(D.items||[]).length?"Non ho ancora letto il sito: attendo il primo controllo automatico.":nv?(nv===1?"C’è 1 comunicazione nuova per te.":"Ci sono "+nv+" comunicazioni nuove per te."):"Nessuna novità dall’ultima volta.";
+ m+=" "+todoTxt(todo());
  if(sd.length){const s=sd[0];m+=" Prossima scadenza: "+s.it.title.slice(0,60)+", "+(s.dd===0?"oggi":s.dd===1?"domani":"tra "+s.dd+" giorni")+"."}
  $("hmsg").textContent=m;$("hmsg").className="hmsg"+(sd.length&&sd[0].dd<=3?" urg":"");log("ClassAI: "+m,"a")}
 const unread=it=>it.status==="titolo"||it.status==="illeggibile"||(it.type==="pdf"&&(it.text||"").length<250);
@@ -453,6 +458,44 @@ function openUpload(it){window.UPIT=it||null;const ok=it&&/^https?:\/\//i.test(i
  upState("Se ① apre il PDF invece di scaricarlo: nel visualizzatore tocca ⋮ (o l’icona di condivisione) → Scarica, oppure Condividi → ClassAI. Dal computer puoi anche trascinare il PDF qui.");
  $("quick").hidden=false;$("quick").scrollIntoView({behavior:"smooth",block:"start"});
  say(it?"Tocca uno per scaricare la circolare, poi due per caricarla.":"Scegli il PDF della circolare.")}
+/* ---------- DA FARE: niente deve sfuggire ----------
+   Ogni circolare che riguarda la classe resta qui finché non la segni come inviata/fatta.
+   Lo stato resta solo sul telefono (ca_st). */
+const mkb=(t,fn,c)=>{const b=document.createElement("button");b.textContent=t;if(c)b.className=c;b.onclick=fn;return b};
+const ST=()=>{try{return JSON.parse(ls("ca_st")||"{}")}catch(e){return{}}};
+const stSet=(k,v)=>{const s=ST();if(v)s[k]={s:v,t:new Date().toISOString().slice(0,10)};else delete s[k];ls("ca_st",JSON.stringify(s))};
+const pkey=z=>"p:"+z.it.id+":"+(+z.x.dt);
+const recente=it=>(it.pub||it.found||"").slice(0,10)>=(ls("ca_t0")||"");
+/* evento già passato (tutte le date del titolo sono prima di oggi): non serve più inviarlo */
+const passata=it=>{const g=new Date();g.setHours(0,0,0,0);const ds=estrattore(lettore(it.title||"").s).dates.filter(d=>d.valid);return ds.length>0&&ds.every(d=>d.dt<g)};
+function todo(){const s=ST(),o={inv:[],ver:[],gio:[]};
+ (D.items||[]).forEach(it=>{if(s[it.id]||!recente(it)||passata(it))return;const r=relev(it);if(!r.ok)return;
+  const x={it,r};if(it.rettDi&&s[it.rettDi.id]&&s[it.rettDi.id].s==="inviata")x.rett=true;
+  if(r.v==="verifica")o.ver.push(x);else if(it.text)o.inv.push(x)});
+ o.gio=agenda(D.items||[],$("cls").value,$("ind").value).filter(z=>z.dd<=7&&!s[pkey(z)]);
+ o.n=o.inv.length+o.ver.length+o.gio.length;return o}
+function todoTxt(o){if(!o.n)return"Tutto in ordine: niente da inviare, verificare o ricordare.";
+ const p=[];if(o.inv.length)p.push(o.inv.length+" da inviare al gruppo");if(o.ver.length)p.push(o.ver.length+" da verificare caricando il PDF");if(o.gio.length)p.push(o.gio.length+" scadenze o eventi nei prossimi 7 giorni");
+ return"Da fare: "+p.join(", ")+"."}
+function renderTodo(f){const o=todo();
+ const P=t=>Object.assign(document.createElement("p"),{className:"note",textContent:t});
+ f.append(P(o.n?todoTxt(o)+" Ogni voce resta qui finché non tocchi «✓ Fatto» (o la invii con Copia / Apri in WhatsApp).":"✅ "+todoTxt(o)));
+ const sec=(t,a,fn)=>{if(!a.length)return;const h=document.createElement("h2");h.textContent=t+" ("+a.length+")";h.style.marginTop="14px";f.append(h);a.forEach(x=>f.append(fn(x)))};
+ sec("📤 Da inviare al gruppo",o.inv,x=>{const el=card(x);if(x.rett)el.querySelector("span").prepend("⚠ Rettifica di una circolare che hai già inviato: avvisa il gruppo. ");return el});
+ sec("🔍 Da verificare: carica il PDF",o.ver,card);
+ sec("⏰ Prossimi 7 giorni: ricordalo al gruppo",o.gio,z=>{const el=card({it:z.it,r:{ok:true,v:"tutti",why:""}});
+  el.querySelector("b").textContent=(z.k==="scad"?"⏰ Scadenza ":"📅 ")+fd(z.x)+" · "+(z.dd===0?"OGGI":z.dd===1?"DOMANI":"tra "+z.dd+" gg");el.querySelector("span").textContent=z.it.title;
+  const bt=el.querySelector(".btns");bt.textContent="";bt.append(mkb("📣 Prepara promemoria",()=>promem(z)),mkb("✓ Fatto",()=>{stSet(pkey(z),"gestita");render()},"sec"));return el});
+ if(o.n>3)f.append(mkb("Segna tutto come già gestito",()=>{if(!confirm("Segno come gestite tutte le "+o.n+" voci dell’elenco?"))return;
+  o.inv.concat(o.ver).forEach(x=>stSet(x.it.id,"gestita"));o.gio.forEach(z=>stSet(pkey(z),"gestita"));render()},"sec"))}
+function promem(z){const it=z.it,e=estrattore(lettore(it.text||it.title).s),nm=$("nm").value.trim(),q=z.dd===0?"oggi":z.dd===1?"domani":"";
+ const L=["⏰ *Promemoria"+(z.k==="scad"?" – scadenza":"")+(q?" "+q.toUpperCase():"")+"*","",it.title.replace(/^Comunicazione n\. (\d+):\s*/,"📄 Circolare n. $1: ")];
+ L.push("📅 "+(z.k==="scad"?"Entro ":"")+(q?q.toUpperCase()+", ":"")+fd(z.x));
+ if(e.az.length)L.push("✅ Da fare: "+e.az.slice(0,2).join("; "));
+ if(/^https?:\/\//i.test(it.url||""))L.push("🔗 "+it.url);
+ L.push("","💡 _ClassAI by "+(window.OWNER||nm)+(window.OWNER&&nm?" · "+nm:"")+"_");
+ $("out").value=L.join("\n");$("res").hidden=false;$("vf").hidden=true;$("aic").hidden=true;window.DRAFTKEY=pkey(z);
+ $("res").scrollIntoView({behavior:"smooth"});say("Promemoria pronto: rileggilo, poi copialo o aprilo in WhatsApp.")}
 function card(x){const it=x.it,el=document.createElement("div");el.className="ag";
  const b=document.createElement("div"),w=document.createElement("div"),h=document.createElement("b"),sp=document.createElement("span"),bt=document.createElement("div");
  const unr=it.found>ls("ca_last");b.textContent=!it.text?"❓":VICON[x.r.v]||(x.r.ok?"📣":"🚫");h.textContent=(unr?"● ":"")+it.title;
@@ -460,10 +503,14 @@ function card(x){const it=x.it,el=document.createElement("div");el.className="ag
  bt.className="btns";const a=document.createElement("a");a.href=/^https?:\/\//i.test(it.url||"")?it.url:"#";a.target="_blank";a.rel="noopener";a.textContent="Originale";bt.append(a);
  if(it.text){const g=document.createElement("button");g.textContent="Prepara messaggio";g.onclick=()=>prep(it);bt.append(g)}
  if(unread(it)){const u=document.createElement("button");u.className="sec";u.textContent="📄 Carica PDF";u.onclick=()=>openUpload(it);bt.append(u)}
+ const st=ST()[it.id];if(st){sp.append(" · ✓ "+st.s+" il "+st.t.slice(8)+"/"+st.t.slice(5,7));bt.append(mkb("↩ Annulla",()=>{stSet(it.id,null);render()},"sec"))}
+ else if(x.r.ok&&x.r.v&&x.r.v!=="staff")bt.append(mkb("✓ Fatto",()=>{stSet(it.id,"gestita");render();say("Fatto, la tolgo dall’elenco.")},"sec"));
  w.append(h,sp,bt);el.append(b,w);return el}
 function render(){CUR=mine().filter(x=>x.it.text&&x.r.ok);const f=$("fl");f.textContent="";
  document.querySelectorAll("#tabs button").forEach(b=>b.style.outline=b.dataset.t===TAB?"2px solid var(--ac)":"none");
  $("sinfo").textContent=D.updated?"Ultimo controllo del sito: "+D.updated+(D.errors&&D.errors.length?" · ⚠ sito non raggiungibile":"")+" · "+(D.pages||0)+" pagine lette"+(D.dl_fail?" · "+D.dl_fail+" allegati non scaricabili (il sito li blocca): apri l’originale":""):"";
+ const tb=document.querySelector('#tabs [data-t="todo"]');if(tb){const n=todo().n;tb.textContent="✅ Da fare"+(n?" ("+n+")":"")}
+ if(TAB==="todo"){renderTodo(f);return}
  if(TAB==="dl"){f.prepend(calbox());const s=agenda(D.items||[],$("cls").value,$("ind").value);if(!s.length)f.append(Object.assign(document.createElement("p"),{textContent:"Nessun evento o scadenza in arrivo."}));
   s.forEach(z=>{const el=card({it:z.it,r:{ok:true,why:""}});el.querySelector("b").textContent=(z.k==="scad"?"⏰ ":"📅 ")+fd(z.x)+" · "+(z.dd===0?"OGGI":"tra "+z.dd+" gg");el.querySelector("span").textContent=z.it.title;
    const p=n=>String(n).padStart(2,"0"),d=z.x.dt,ds=d.getFullYear()+p(d.getMonth()+1)+p(d.getDate());
@@ -477,10 +524,12 @@ function prep(it){const sv=ls("ca_last");$("in").value=it.text;window.CURIT=it;w
 function handle(q0){const q=q0.toLowerCase();log("Tu: "+q0,"u");
  const cur=()=>CUR[CI]&&CUR[CI].it;
  if(/impostaz|configur|cambia/.test(q)){$("setup").hidden=false;$("sth").textContent="⚙️ Impostazioni";$("setup").scrollIntoView({behavior:"smooth"});return say("Ecco le impostazioni: cambia scuola, classe o indirizzo e salva.")}
- if(/aiuto|comandi|cosa sai/.test(q))return say("Puoi dirmi: novità, scadenze, prossima, riassumi, prepara il messaggio, carica circolare, riassunto AI, copia, apri whatsapp, aggiorna, silenzio.");
+ if(/aiuto|comandi|cosa sai/.test(q))return say("Puoi dirmi: da fare, novità, scadenze, prossima, riassumi, prepara il messaggio, carica circolare, riassunto AI, copia, apri whatsapp, aggiorna, silenzio.");
  if(/chi sei|come ti chiami/.test(q))return say("Sono ClassAI"+(OWNER?", creato da "+OWNER:"")+". Leggo tutto il sito della scuola e ti preparo i messaggi per i genitori.");
  if(/silenzio|muto|zitto/.test(q)){voiceOn=false;speechSynthesis.cancel();return say("Va bene, resto in silenzio.")}
  if(/parla|voce/.test(q)&&!/prepara/.test(q)){voiceOn=true;return say("Ok, torno a parlare.")}
+ if(/da fare|devo fare|cosa manca|sfugg|in sospeso|promemoria/.test(q)){TAB="todo";render();$("feed").scrollIntoView({behavior:"smooth"});const o=todo();
+  const pr=o.inv[0]||o.ver[0];return say(todoTxt(o)+(pr?" La prima: "+pr.it.title.replace(/^Comunicazione n\. \d+: /,"").slice(0,70)+".":""))}
  if(/calendario|agenda|event|settimana|prossimi giorni/.test(q)){const s=agenda(D.items||[],$("cls").value,$("ind").value).filter(z=>z.dd<=14).slice(0,4);if(!s.length)return say("Non vedo eventi o scadenze nei prossimi 14 giorni.");
   return say("Nei prossimi giorni: "+s.map(z=>(z.k==="scad"?"scadenza ":"")+fd(z.x)+", "+z.it.title.replace(/^Comunicazione n\. \d+: /,"").slice(0,60)).join("; ")+".")}
  if(/scadenz|scade/.test(q)){const s=scadenze(D.items||[],$("cls").value,$("ind").value).slice(0,3);if(!s.length)return say("Non vedo scadenze future per te.");
@@ -514,6 +563,7 @@ async function load(){const sid=ls("ca_sch"),s=SS.schools.find(x=>x.id===sid);wi
  try{D=await (await fetch("data/"+s.id+".json",{cache:"no-cache"})).json()}catch(e){D={items:[]}}
  D.all=D.items||[];D.all.forEach(it=>{const t=ls("ca_txt_"+it.id);if(t&&unread(it)){it.text=t;it.status="caricata"}});   // circolari già caricate da te
  const sn=ls("ca_since");if(sn)D.items=(D.items||[]).filter(it=>{const d=(it.pub||it.found||"").slice(0,10);return!d||d>=sn});collega(D.items||[]);
+ if(!ls("ca_t0"))ls("ca_t0",new Date(Date.now()-14*864e5).toISOString().slice(0,10));
  render();greet();ls("ca_last",new Date().toISOString().slice(0,10)+" 00:00");
  if(PENDING){const it=(D.items||[]).find(x=>x.id===PENDING)||(D.all||[]).find(x=>x.id===PENDING);PENDING=null;history.replaceState(null,"",location.pathname);
   if(it&&it.status==="caricata"){say("Questa circolare l’hai già caricata: ecco la bozza.");prep(it)}else if(it)openUpload(it);else say("Non trovo più quella circolare: cercala nell’elenco «Tutto».")}

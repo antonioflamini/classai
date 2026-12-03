@@ -43,6 +43,8 @@ RX_WIN2 = re.compile(r"\b(?:[dDaAnN]ell[ae]|[aA]ll[ae]|[dD]all[ae])\s+(?=(?:[1-5
 RX_STUCK = re.compile(r"(?<![\wà-ú/.,])([1-5])[\^°]?" + NOSIG + r"([A-Z]{2,3})(?![A-Za-zà-ú0-9])")
 GENERALE = re.compile(r"sciopero|\belezion|orario\s+(?:complet|delle\s+lezioni|definitiv|provvisori)|colloqui|ricevimento|calendario\s+scolastico|vacanz|chiusura|festivit|pagell|pagopa|assicurazion|libri\s+di\s+testo|deleghe|uscita\s+anticipata|ingresso|assenze|giustific", re.I)
 
+ASSEMBLEA = re.compile(r"assemblea\s+(?:degli\s+student|d['’]\s?istituto|di\s+istituto|studentesc)", re.I)
+
 def classi_parse(w, codes, anni):
     n0 = len(codes) + len(anni)
     for m in RX_Y.finditer(w):
@@ -96,6 +98,7 @@ def destinatari(it, prof):
             elif y in c["anni"] and not yc: r = {"ok": True, "v": "anno", "why": f"riguarda tutte le {ANNOME[y]}, anche la {U}", "prova": pr(lambda cs, an: y in an)}
             else: r = {"ok": False, "v": "altre", "why": f"è per {lst}, non per la {U}", "prova": pr(lambda *_: 1)}
     elif c["tutti"]: r = {"ok": True, "v": "tutti", "why": "per tutte le classi", "prova": ""}
+    elif unread(it) and ASSEMBLEA.search(t): r = {"ok": True, "v": "tutti", "why": "probabilmente per tutte le classi: controlla turni e orari nel PDF"}
     elif unread(it): r = {"ok": True, "v": "tutti", "why": "probabilmente per tutti"} if GENERALE.search(t) else {"ok": True, "v": "verifica", "why": f"classi non indicate nel titolo: carica il PDF per sapere se riguarda la {U or 'tua classe'}"}
     else: r = {"ok": True, "v": "tutti", "why": "nessuna classe indicata: per tutte le famiglie"}
     mi = re.search(r"indirizzo\s+([A-ZÀ-Ú][\wÀ-ú'’-]+(?:\s+[\wÀ-ú'’-]+){0,7})", t)
@@ -275,6 +278,9 @@ def main():
             if today.weekday() == 0 and f"week|{sc['id']}|{prof['classe']}|{today}" not in sent:
                 sent.add(f"week|{sc['id']}|{prof['classe']}|{today}")
                 body = "\n".join(f"• {GG[d.weekday()]} {d:%d/%m} {'⏰' if s else '📅'} {short(it)}" for d, s, it in week) or "Nessuna scadenza o evento in programma."
+                # circolari recenti di cui non si sa se riguardano la classe: le classi sono solo nel PDF
+                chk = [it for it in items if str(today - dt.timedelta(days=10)) <= (it.get("pub") or "")[:10] <= str(today) and destinatari(it, prof)["v"] == "verifica"]
+                if chk: body += "\n\n🔍 Da verificare (le classi sono solo nel PDF): " + ", ".join(re.sub(r"^Comunicazione n\. (\d+):.*", r"n. \1", it["title"]) for it in chk[:8]) + (f"\nCaricale in ClassAI: {app_url(cfg)}" if app_url(cfg) else "")
                 msgs.append((tp, f"{tag}🗓 Settimana dal {today:%d/%m} – classe {prof['classe']} ({sc['name']}):\n{body}", "", class_chat(sc, prof)))
     for tp, m, url, chat in msgs:
         if dry: print(f"[→ {'gruppo ' + str(chat) if chat else 'gestore'}{' + gestore' if chat and cfg.get('admin_copy', True) else ''}]", m, "\n---")
