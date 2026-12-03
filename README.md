@@ -68,3 +68,4 @@ Aree con login (registro elettronico) non leggibili; siti che bloccano i robot (
 - **Assemblee degli studenti/d'istituto**: 👥 probabilmente per tutte le classi, con l'invito a controllare turni e orari nel PDF.
 - **Telegram del lunedì**: oltre alla settimana, l'elenco delle circolari recenti 🔍 da verificare con il link all'app.
 - Al primo uso l'elenco parte dalle ultime 2 settimane; «Segna tutto come già gestito» azzera l'arretrato.
+- **Classe nel messaggio**: la riga destinatari della bozza WhatsApp dice ai genitori se riguarda la classe, in base a ciò che ClassAI ha letto (titolo o PDF caricato): «✅ Per la nostra classe 3AS (destinatari: 3AS, 3BS, 4AS)», «✅ Per tutte le terze, quindi anche la nostra 3AS», «⚠ Destinatari: 4E, 5F (non la 3AS)».

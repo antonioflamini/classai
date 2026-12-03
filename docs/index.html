@@ -245,13 +245,21 @@ function sunto(s){
  const top=c.sort((a,b)=>b.p-a.p).slice(0,3).sort((a,b)=>a.i-b.i);
  return top.map(o=>semp(o.x,top.length>1?170:280)).filter(Boolean)}   // più frasi = ciascuna più corta, così "In breve" resta breve
 
+/* Riga destinatari del messaggio: dice ai genitori se riguarda la nostra classe, in base a ciò che ClassAI ha letto (titolo o PDF caricato) */
+function rigaClasse(f){const rv=window.LASTRV,cl=$("cls").value.trim().toUpperCase().replace(/[\s^°]/g,"");
+ if(!rv||!cl)return"👥 *Destinatari:* "+f.dest;
+ if(rv.v==="mia")return"✅ *Per la nostra classe "+cl+"*"+(rv.classi&&rv.classi!==cl?" (destinatari: "+rv.classi+")":"");
+ if(rv.v==="anno")return"✅ *Per tutte le "+(ANNOME[cl[0]]||"classi del nostro anno")+", quindi anche la nostra "+cl+"*";
+ if(rv.v==="tutti"&&!/^Probabil/.test(rv.why))return"👥 *Destinatari:* tutte le classi, quindi anche la "+cl;
+ if(rv.v==="altre")return"⚠ *Destinatari:* "+(rv.classi||f.dest)+" (non la "+cl+")";
+ return"👥 *Destinatari:* "+f.dest}
 function redattore(f,e,s){
  const sc=e.dates.find(x=>x.scad&&x.valid),ev=e.dates.filter(x=>!x.scad&&x.valid);
  const nm=$("nm").value.trim()||"[Il tuo nome]",sch=$("sc").value.trim();
  const L=[];
  L.push("🏫 *COMUNICAZIONE SCUOLA"+(sch?" – "+sch.toUpperCase():"")+"*");
  L.push("📌 *Oggetto:* "+e.ogg);
- L.push("👥 *Destinatari:* "+f.dest);
+ L.push(rigaClasse(f));
  const sn=window.AIS&&window.AIS.testo?[window.AIS.testo]:(s?sunto(s):[]);const sj=sn.join(" "),nz=x=>x.toLowerCase().replace(/[^a-z0-9à-ú]/g,"");
  if(sn.length&&!nz(e.ogg).includes(nz(sj).slice(0,60))){L.push("");L.push("📝 *In breve:* "+sj)}
  const info=[];
