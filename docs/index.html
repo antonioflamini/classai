@@ -275,7 +275,7 @@ function redattore(f,e,s){
 /* ---------- UI ---------- */
 function row(ico,t,d,c){const el=document.createElement("div");el.className="ag";const i=document.createElement("div");i.textContent=ico;const w=document.createElement("div");const b=document.createElement("b");b.textContent=t;if(c)b.className=c;const sp=document.createElement("span");sp.textContent=d;w.append(b,sp);el.append(i,w);$("log").append(el)}
 let forza=false;
-$("go").onclick=()=>{window.DRAFTKEY=window.CURIT?CURIT.id:null;
+$("go").onclick=()=>{window.DRAFTKEY=window.CURIT?CURIT.id:null;if($("sentq"))$("sentq").hidden=true;
  const raw=$("in").value;if(raw.trim().length<30){alert("Incolla il testo di una circolare (almeno qualche frase).");return}
  $("log").textContent="";$("pipe").hidden=false;$("res").hidden=true;$("vf").hidden=true;
  const l=lettore(raw);row("📖","Agente Lettore","Normalizzato il testo: "+l.parole+" parole.");
@@ -296,7 +296,11 @@ $("go").onclick=()=>{window.DRAFTKEY=window.CURIT?CURIT.id:null;
 };
 $("cp").onclick=async()=>{try{await navigator.clipboard.writeText($("out").value);$("cp").textContent="Copiato ✔"}catch(e){$("out").select();document.execCommand("copy");$("cp").textContent="Copiato ✔"}setTimeout(()=>$("cp").textContent="Copia",1800)};
 $("wh").onclick=()=>window.open("https://wa.me/?text="+encodeURIComponent($("out").value),"_blank","noopener");
-const markSent=()=>{const k=window.DRAFTKEY;if(!k||(ST()[k]||{}).s==="inviata")return;stSet(k,"inviata");render();log("ClassAI: segnata come inviata al gruppo (puoi annullare dalla scheda).","a")};
+/* dopo Copia / Apri in WhatsApp chiedo conferma: segno "inviata" solo se lo dici tu */
+const markSent=()=>{const k=window.DRAFTKEY;if(!k||(ST()[k]||{}).s==="inviata")return;let q=$("sentq");
+ if(!q){q=document.createElement("div");q.id="sentq";q.className="btns";q.style.alignItems="center";$("cp").parentNode.after(q)}
+ q.textContent="";q.hidden=false;q.append(Object.assign(document.createElement("b"),{textContent:"L’hai inviata al gruppo?"}),
+  mkb("📤 Sì, inviata",()=>{stSet(k,"inviata");q.hidden=true;render();say("Segnata come inviata al gruppo.")}),mkb("Non ancora",()=>{q.hidden=true},"sec"))};
 $("cp").addEventListener("click",markSent);$("wh").addEventListener("click",markSent);
 
 /* ---------- RIASSUNTO AI (a parte dal messaggio) ---------- */
@@ -487,13 +491,13 @@ function todoTxt(o){if(!o.n)return"Tutto in ordine: niente da inviare, verificar
  return"Da fare: "+p.join(", ")+"."}
 function renderTodo(f){const o=todo();
  const P=t=>Object.assign(document.createElement("p"),{className:"note",textContent:t});
- f.append(P(o.n?todoTxt(o)+" Ogni voce resta qui finché non tocchi «✓ Fatto» (o la invii con Copia / Apri in WhatsApp).":"✅ "+todoTxt(o)));
+ f.append(P(o.n?todoTxt(o)+" Ogni voce resta qui finché non tocchi «📤 Inviata» o «Non serve».":"✅ "+todoTxt(o)));
  const sec=(t,a,fn)=>{if(!a.length)return;const h=document.createElement("h2");h.textContent=t+" ("+a.length+")";h.style.marginTop="14px";f.append(h);a.forEach(x=>f.append(fn(x)))};
  sec("📤 Da inviare al gruppo",o.inv,x=>{const el=card(x);if(x.rett)el.querySelector("span").prepend("⚠ Rettifica di una circolare che hai già inviato: avvisa il gruppo. ");return el});
  sec("🔍 Da verificare: carica il PDF",o.ver,card);
  sec("⏰ Prossimi 7 giorni: ricordalo al gruppo",o.gio,z=>{const el=card({it:z.it,r:{ok:true,v:"tutti",why:""}});
   el.querySelector("b").textContent=(z.k==="scad"?"⏰ Scadenza ":"📅 ")+fd(z.x)+" · "+(z.dd===0?"OGGI":z.dd===1?"DOMANI":"tra "+z.dd+" gg");el.querySelector("span").textContent=z.it.title;
-  const bt=el.querySelector(".btns");bt.textContent="";bt.append(mkb("📣 Prepara promemoria",()=>promem(z)),mkb("✓ Fatto",()=>{stSet(pkey(z),"gestita");render()},"sec"));return el});
+  const bt=el.querySelector(".btns");bt.textContent="";bt.append(mkb("📣 Prepara promemoria",()=>promem(z)),mkb("📤 Inviato",()=>{stSet(pkey(z),"inviata");render()},"sec"),mkb("Non serve",()=>{stSet(pkey(z),"non serve");render()},"sec"));return el});
  if(o.n>3)f.append(mkb("Segna tutto come già gestito",()=>{if(!confirm("Segno come gestite tutte le "+o.n+" voci dell’elenco?"))return;
   o.inv.concat(o.ver).forEach(x=>stSet(x.it.id,"gestita"));o.gio.forEach(z=>stSet(pkey(z),"gestita"));render()},"sec"))}
 function promem(z){const it=z.it,e=estrattore(lettore(it.text||it.title).s),nm=$("nm").value.trim(),q=z.dd===0?"oggi":z.dd===1?"domani":"";
@@ -511,8 +515,11 @@ function card(x){const it=x.it,el=document.createElement("div");el.className="ag
  bt.className="btns";const a=document.createElement("a");a.href=/^https?:\/\//i.test(it.url||"")?it.url:"#";a.target="_blank";a.rel="noopener";a.textContent="Originale";bt.append(a);
  if(it.text){const g=document.createElement("button");g.textContent="Prepara messaggio";g.onclick=()=>prep(it);bt.append(g)}
  if(unread(it)){const u=document.createElement("button");u.className="sec";u.textContent="📄 Carica PDF";u.onclick=()=>openUpload(it);bt.append(u)}
- const st=ST()[it.id];if(st){sp.append(" · ✓ "+st.s+" il "+st.t.slice(8)+"/"+st.t.slice(5,7));bt.append(mkb("↩ Annulla",()=>{stSet(it.id,null);render()},"sec"))}
- else if(x.r.ok&&x.r.v&&x.r.v!=="staff")bt.append(mkb("✓ Fatto",()=>{stSet(it.id,"gestita");render();say("Fatto, la tolgo dall’elenco.")},"sec"));
+ const st=ST()[it.id];
+ if(st){const lb={inviata:"📤 INVIATA AL GRUPPO",gestita:"✓ fatta","non serve":"✖ non serve"}[st.s]||st.s;if(st.s==="inviata")b.textContent="📤";
+  sp.prepend(Object.assign(document.createElement("b"),{textContent:lb+" il "+st.t.slice(8)+"/"+st.t.slice(5,7),style:"display:block;color:var(--ok)"}));
+  bt.append(mkb("↩ Annulla",()=>{stSet(it.id,null);render()},"sec"))}
+ else if(x.r.ok&&x.r.v&&x.r.v!=="staff")bt.append(mkb("📤 Inviata",()=>{stSet(it.id,"inviata");render();say("Segnata come inviata al gruppo.")},"sec"),mkb("Non serve",()=>{stSet(it.id,"non serve");render()},"sec"));
  w.append(h,sp,bt);el.append(b,w);return el}
 function render(){CUR=mine().filter(x=>x.it.text&&x.r.ok);const f=$("fl");f.textContent="";
  document.querySelectorAll("#tabs button").forEach(b=>b.style.outline=b.dataset.t===TAB?"2px solid var(--ac)":"none");
