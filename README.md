@@ -51,3 +51,10 @@ Aree con login (registro elettronico) non leggibili; siti che bloccano i robot (
 - **Verifica in due livelli prima di pubblicarlo**: (1) regole: ogni numero, data, ora, importo, mese e classe del sunto deve comparire nel testo originale e ogni scadenza del testo deve comparire nel sunto; (2) un secondo passaggio AI confronta sunto e circolare. Se c'è un problema il sunto viene riscritto una volta; se fallisce ancora, **non viene pubblicato** e l'app usa il sunto a regole.
 - Se il secondo controllo AI non è raggiungibile ma le regole passano, il sunto è marcato "regole". Senza `AI_API_KEY` tutto continua a funzionare col sunto a regole.
 - Il testo delle circolari (pubbliche) viene inviato al servizio AI scelto: non metterci mai dati personali. Guida completa: `AVVIO_TEST.md`.
+
+## Destinatari: riguarda davvero la mia classe? (03/12/2026)
+- ClassAI legge **chi sono i destinatari** nel titolo e, quando c'è, nel testo del PDF (quelli letti dal sito e quelli che carichi tu). Capisce codici di classe (`3AS`, `3^A`, `3° B`, `III A`), anni (`classi terze`, `3^ e 4^`, `triennio`, `biennio`), sezioni (`terze sez. A e B`), `tutte le classi` ed esclusioni (`ad eccezione delle quinte`). Ignora le sigle che non sono sezioni (OSS, ATA, FSL, PCTO…).
+- Ogni scheda ha un verdetto con **la frase della circolare che lo giustifica**: ✅ riguarda la tua classe · ✅ riguarda tutte le terze, anche la tua · 👥 per tutte le classi · 🔍 da verificare (classi non nel titolo e PDF non leggibile: caricalo) · 🚫 è per altre classi o per un altro indirizzo.
+- Quando carichi un PDF il verdetto compare subito («🚫 È per 3F, 4E, 4F: non per la 3AS») e la scheda si sposta da sola fuori da "Per te" se non ti riguarda.
+- Nei gruppi Telegram di classe ogni novità ha la riga con il verdetto. Stesse regole nell'app e negli script; prova: `python tools/test_destinatari.py` (26 casi).
+- Limite: sul sito Spaggiari i PDF restano bloccati ai programmi, quindi senza caricamento il verdetto si basa sul titolo (🔍 quando il titolo non nomina classi).

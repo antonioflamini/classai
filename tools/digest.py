@@ -27,24 +27,83 @@ def find_dates(text, today):
 
 def stems(x): return {w[:4] for w in re.sub(r"[^a-zà-ú\s]", " ", (x or "").lower()).split() if len(w) > 3 and w[:4] not in GEN}
 
-def relevant(it, prof):
+# --- Destinatari (stesse regole dell'app, docs/index.html → classiIn/rilevanza) ---
+ORDN = {"prim": 1, "second": 2, "terz": 3, "quart": 4, "quint": 5}
+ROMN = {"I": 1, "II": 2, "III": 3, "IV": 4, "V": 5}
+ANNOME = {1: "prime", 2: "seconde", 3: "terze", 4: "quarte", 5: "quinte"}
+NOSIG = r"(?!(?:OSS|ATA|FSL|PCT|DSA|BES|PEI|PDP|PON|UDA|IIS|ITC)(?![A-Z]))"   # sigle che non sono sezioni
+RX_EXC = re.compile(r"(?:ad\s+eccezione|esclus[aeio]\b|tranne|eccetto|non\s+coinvolt[ei])[^.;:]{0,90}", re.I)
+RX_TUTTI = re.compile(r"tutt[ei]\s+(?:le\s+classi|gli\s+(?:student|alunn)|le\s+famiglie)|intero\s+istituto|tutta\s+la\s+(?:scuola|comunit[àa]\s+scolastica)", re.I)
+RX_Y = re.compile(r"\b(prim|second|terz|quart|quint)[ae]\b", re.I)
+RX_SEC = re.compile(r"\s*(?:sez(?:ion[ei]|\.)?\s*|,\s*|e\s+|ed\s+|/\s*|[-–]\s*)?" + NOSIG + r"([A-Z]{1,3})(?![A-Za-zà-ú0-9'’]|\.[A-Z])")
+RX_CODE = re.compile(r"(?<![\wà-ú/.,])(?:([1-5])\s?[\^°]?\s?|(III|II|IV|I|V)(?:\s?[\^°]\s?|\s))" + NOSIG + r"([A-Z]{1,3})(?![A-Za-zà-ú0-9]|\.[A-Z])")
+RX_BARE = re.compile(r"(?<![\w./])([1-5])\s?[\^°](?!\s?[A-Z])")
+RX_WIN = re.compile(r"\bclass[ei]\b|\bsezion[ei]\b|\btriennio\b|\bbiennio\b|\btutt[ei]\s+le\s+(?:prim|second|terz|quart|quint)e\b", re.I)
+RX_WIN2 = re.compile(r"\b(?:[dDaAnN]ell[ae]|[aA]ll[ae]|[dD]all[ae])\s+(?=(?:[1-5]\s?[\^°]?\s?|(?:III|II|IV|I|V)\s?[\^°]\s?)[A-Z])")   # "della 3^A", "alla III B": maiuscole significative
+RX_STUCK = re.compile(r"(?<![\wà-ú/.,])([1-5])[\^°]?" + NOSIG + r"([A-Z]{2,3})(?![A-Za-zà-ú0-9])")
+GENERALE = re.compile(r"sciopero|elezion|orario\s+(?:complet|delle\s+lezioni|definitiv|provvisori)|colloqui|ricevimento|calendario\s+scolastico|vacanz|chiusura|festivit|pagell|pagopa|assicurazion|libri\s+di\s+testo|comunica|deleghe|uscita\s+anticipata|ingresso|assenze|giustific", re.I)
+
+def classi_parse(w, codes, anni):
+    n0 = len(codes) + len(anni)
+    for m in RX_Y.finditer(w):
+        y, rest, secs = ORDN[m[1].lower()], w[m.end():], []
+        while (s := RX_SEC.match(rest)): secs.append(s[1]); rest = rest[s.end():]
+        if secs: codes.update(f"{y}{x}" for x in secs)
+        else: anni.add(y)
+    for m in RX_CODE.finditer(w): codes.add(f"{m[1] or ROMN[m[2]]}{m[3]}")
+    for m in RX_BARE.finditer(w): anni.add(int(m[1]))
+    if re.search("triennio", w, re.I): anni.update({3, 4, 5})
+    if re.search("biennio", w, re.I): anni.update({1, 2})
+    return len(codes) + len(anni) > n0
+
+def classi_in(txt):
+    o = {"codes": set(), "anni": set(), "ex_codes": set(), "ex_anni": set(), "win": [], "ex_prova": ""}
+    t = " " + " ".join((txt or "").split()) + " "
+    for m in list(RX_EXC.finditer(t)):
+        if classi_parse(m[0], o["ex_codes"], o["ex_anni"]) and not o["ex_prova"]: o["ex_prova"] = m[0].strip()
+        t = t[:m.start()] + " " * len(m[0]) + t[m.end():]
+    for m in sorted(list(RX_WIN.finditer(t)) + list(RX_WIN2.finditer(t)), key=lambda x: x.start()):
+        w = t[m.start():m.start() + 150]; c = re.search(r";|\.\s+(?=[A-Z][a-zà-ú])|\s(?=(?:OGGETTO|Oggetto|Ai\s+docenti|Al\s+personale|Alla\s+DSGA|Al\s+DSGA|Al\s+sito)\b)", w[6:])
+        if c: w = w[:c.start() + 6]
+        cs, an = set(), set()
+        if classi_parse(w, cs, an): o["codes"] |= cs; o["anni"] |= an; o["win"].append((w.strip(), cs, an))
+    for m in RX_STUCK.finditer(t):
+        k = m[1] + m[2]
+        if k not in o["codes"]: o["codes"].add(k); o["win"].append((t[max(0, m.start() - 50):m.start() + 60].strip(), {k}, set()))
+    o["tutti"] = bool(RX_TUTTI.search(t))
+    return o
+
+def destinatari(it, prof):
+    """Verdetto per una classe: dict(ok, v, why, prova). v: mia | anno | tutti | verifica | altre | staff."""
     tip = it.get("tip")
-    if tip and not any(re.search(r"famigli|alunni", x, re.I) for x in tip): return False
-    t = " ".join((it.get("text") or "").split())
-    if not tip and STAFF.search(t) and not re.search(r"genitor|famigli|student|alunn", t, re.I): return False
+    if tip and not any(re.search(r"famigli|alunni", x, re.I) for x in tip): return {"ok": False, "v": "staff", "why": "solo personale"}
+    tx = " ".join((it.get("text") or "").split()); ti = re.sub(r"^Comunicazione n\. \d+:\s*", "", it.get("title") or "")
+    t = (ti + ". " + tx) if ti and ti[:40] not in tx else tx
+    if not tip and STAFF.search(t) and not re.search(r"genitor|famigli|student|alunn", t, re.I): return {"ok": False, "v": "staff", "why": "solo personale"}
+    c = classi_in(t)
     m = re.match(r"^([1-5])([A-Z]{1,3})?$", re.sub(r"[\s^°]", "", prof.get("classe", "").upper()))
-    ok = True
-    if m and re.search(r"class[ei]\s+(?:prim[ae]|second[ae]|terz[ae]|quart[ae]|quint[ae]|[1-5]\s?[A-Za-z]?\^?)", t, re.I):
-        y, L = m[1], m[2] or ""
-        hit = any(a.lower() in t.lower() for a in prof.get("alias", []) if len(a) > 2)
-        for mm in re.finditer(r"class[ei]?[^.]{0,40}\b" + ANN[y] + r"\b", t, re.I):
-            if not re.match(r"\s+[A-Z]\b", t[mm.end():]): hit = True; break
-        if not hit and L: hit = bool(re.search(r"(?<![A-Za-z0-9])" + y + r"\s?\^?°?\s?" + L + r"(?![A-Za-z0-9])", t, re.I))
-        if not hit and not L: hit = bool(re.search(r"class[ei]?[^.]{0,40}(?<![0-9])" + y + r"(?![0-9])", t, re.I))
-        ok = hit
+    U, y = (m[1] + (m[2] or ""), int(m[1])) if m else ("", 0)
+    C = sorted(c["codes"]); A = sorted(a for a in c["anni"] if not any(k[0] == str(a) for k in C))
+    lst = ", ".join(["tutte le " + ANNOME[a] for a in A] + C)
+    pr = lambda f: next((w for w, cs, an in c["win"] if f(cs, an)), c["win"][0][0] if c["win"] else "")[:140]
+    al = [a.lower() for a in prof.get("alias", []) if len(a) > 2]
+    if m and (U in c["ex_codes"] or y in c["ex_anni"]): r = {"ok": False, "v": "altre", "why": f"la {U} è esclusa", "prova": c["ex_prova"]}
+    elif C or A:
+        if not m: r = {"ok": True, "v": "verifica", "why": "per " + lst, "prova": pr(lambda *_: 1)}
+        else:
+            yc = [k for k in C if k[0] == m[1]]; hit = U in c["codes"] if m[2] else bool(yc)
+            if hit or any(a in t.lower() for a in al): r = {"ok": True, "v": "mia", "why": f"riguarda la {U}", "prova": pr(lambda cs, an: U in cs or any(k[0] == m[1] for k in cs))}
+            elif y in c["anni"] and not yc: r = {"ok": True, "v": "anno", "why": f"riguarda tutte le {ANNOME[y]}, anche la {U}", "prova": pr(lambda cs, an: y in an)}
+            else: r = {"ok": False, "v": "altre", "why": f"è per {lst}, non per la {U}", "prova": pr(lambda *_: 1)}
+    elif c["tutti"]: r = {"ok": True, "v": "tutti", "why": "per tutte le classi", "prova": ""}
+    elif unread(it): r = {"ok": True, "v": "tutti", "why": "probabilmente per tutti"} if GENERALE.search(t) else {"ok": True, "v": "verifica", "why": f"classi non indicate nel titolo: carica il PDF per sapere se riguarda la {U or 'tua classe'}"}
+    else: r = {"ok": True, "v": "tutti", "why": "nessuna classe indicata: per tutte le famiglie"}
     mi = re.search(r"indirizzo\s+([A-ZÀ-Ú][\wÀ-ú'’-]+(?:\s+[\wÀ-ú'’-]+){0,7})", t)
-    if ok and prof.get("indirizzo") and mi and stems(prof["indirizzo"]) and not (stems(mi[1]) & stems(prof["indirizzo"])): ok = False
-    return ok
+    if r["ok"] and r["v"] != "mia" and prof.get("indirizzo") and mi and stems(prof["indirizzo"]) and not (stems(mi[1]) & stems(prof["indirizzo"])):
+        r = {"ok": False, "v": "altre", "why": "riguarda un altro indirizzo", "prova": mi[0][:80]}
+    return r
+
+def relevant(it, prof): return destinatari(it, prof)["ok"]
 
 def tg(msg, chat=None):
     """Invia a una chat Telegram; senza `chat` va al gestore (segreto TG_CHAT)."""
@@ -70,10 +129,16 @@ def tg_route(msg, chats, cfg):
 
 def class_chat(sc, prof): return prof.get("tg_chat") or sc.get("tg_chat")
 
-def fmt_news(sc, items, cfg, head=""):
+VICON = {"mia": "✅", "anno": "✅", "tutti": "👥", "verifica": "🔍", "altre": "🚫", "staff": "🛑"}
+
+def fmt_news(sc, items, cfg, head="", prof=None):
+    def dest(i):   # solo nei messaggi per una classe: dice se la circolare la riguarda e perché
+        if not prof: return ""
+        d = destinatari(i, prof)
+        return f"\n{VICON[d['v']]} {d['why'][:1].upper()}{d['why'][1:]}" + (f" («{d['prova'][:90]}»)" if d.get("prova") else "")
     return (f"🏫 {sc['name']}{head} – novità:\n" + "\n\n".join(
-        f"• {'🔁 ' if re.search('rettific|integrazion|annull', i['title'], re.I) else ''}{i['title']}\n{i['url']}"
-        + ("\n📝 " + i["sunto"]["testo"] if i.get("sunto") else "") + upload_hint(i, cfg) for i in items[:10])
+        f"• {'🔁 ' if re.search('rettific|integrazion|annull', i['title'], re.I) else ''}{i['title']}\n{i['url']}" + dest(i)
+        +("\n📝 " + i["sunto"]["testo"] if i.get("sunto") else "") + upload_hint(i, cfg) for i in items[:10])
         + (f"\n\n…e altre {len(items) - 10}: le trovi in ClassAI." if len(items) > 10 else "") + "\n\nApri ClassAI per la bozza WhatsApp.")
 
 def news(sc, hot, cfg):
@@ -85,7 +150,7 @@ def news(sc, hot, cfg):
         c = str(prof.get("tg_chat") or "")
         if not c or c in done: continue
         rel = [i for i in hot if relevant(i, prof)]
-        if rel: tg(fmt_news(sc, rel, cfg, f" · classe {prof['classe']}"), c)
+        if rel: tg(fmt_news(sc, rel, cfg, f" · classe {prof['classe']}", prof), c)
 
 def unread(it):
     """Circolare di cui ClassAI non ha il testo: allegato bloccato/assente, scansione illeggibile o testo troppo corto."""

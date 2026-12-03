@@ -151,8 +151,8 @@ async function handleFile(f){if(!f)return;if(!/pdf|text\/plain/i.test(f.type)&&!
   if(t.replace(/\s/g,"").length<80){upState("Il PDF sembra una scansione (immagine senza testo): non riesco a leggerlo. Apri la circolare e copia a mano le informazioni principali nella «Bozza manuale».","wa");return}
   const it=window.UPIT||matchItem(t);window.UPIT=it;
   if(it){it.text=t;it.status="caricata";ls("ca_txt_"+it.id,t.slice(0,8000));render()}   // resta letta: non dovrai ricaricarla
-  $("in").value=t;upState("✔ Letto "+f.name+" ("+t.split(/\s+/).length+" parole)"+(it?" · "+it.title.replace(/^Comunicazione n\. (\d+).*/,"circolare n. $1"):"")+". Bozza pronta qui sotto.","ok");
-  window.CURIT=it;window.CURURL=it&&/^https?:\/\//i.test(it.url||"")?it.url:"";$("go").click();window.CURURL="";window.CURIT=null;$("quick").hidden=true}
+  $("in").value=t;window.LASTRV=null;window.CURIT=it;window.CURURL=it&&/^https?:\/\//i.test(it.url||"")?it.url:"";$("go").click();window.CURURL="";window.CURIT=null;$("quick").hidden=true;
+  const rv=window.LASTRV||{};upState("✔ Letto "+f.name+" ("+t.split(/\s+/).length+" parole)"+(it?" · "+it.title.replace(/^Comunicazione n\. (\d+).*/,"circolare n. $1"):"")+". "+(rv.why?VICON[rv.v]+" "+rv.why+(rv.prova?" («"+rv.prova.slice(0,110)+"»)":"")+". ":"")+"Bozza pronta qui sotto.",rv.ok===false?"wa":"ok")}
  catch(e){upState("Non riesco a leggere il file: "+(e.message||e),"er")}}
 $("pdf").onchange=()=>{handleFile($("pdf").files[0]);$("pdf").value=""};
 $("pdf2").onchange=()=>{handleFile($("pdf2").files[0]);$("pdf2").value=""};
@@ -273,11 +273,11 @@ $("go").onclick=()=>{
  const l=lettore(raw);row("📖","Agente Lettore","Normalizzato il testo: "+l.parole+" parole.");
  const f=filtro(l.s);
  if(f.soloStaff&&!forza){row("🛑","Agente Filtro","Sembra una circolare per il solo personale scolastico: di norma NON va inviata ai genitori.","wa");const b=document.createElement("button");b.className="sec";b.textContent="Genera comunque";b.onclick=()=>{forza=true;$("go").click();forza=false};$("log").append(b);return}
- const myc=$("cls").value.trim(),rv=myc?rilevanza(l.s,myc,$("ind").value):{ok:true};
- row("🧭","Agente Filtro","Destinatari: "+f.dest+"."+(rv.ok?"":" ⚠ "+rv.why+" ("+myc.toUpperCase()+")."),rv.ok?"":"wa");
+ const myc=$("cls").value.trim(),rv=rilevanza(conTitolo(window.CURIT,l.s),myc,$("ind").value,{soloTitolo:!!(window.CURIT&&unread(CURIT))});window.LASTRV=rv;
+ row("🧭","Agente Filtro",VICON[rv.v]+" "+rv.why+(rv.prova?" — dal testo: «"+rv.prova+"»":"")+".",rv.ok&&rv.v!=="verifica"?"":"wa");
  const e=estrattore(l.s);
  row("🔎","Agente Estrattore",e.dates.length+" date, "+e.amts.length+" importi, "+e.az.length+" azioni"+(e.tp?" · tema: "+e.tp:"")+".");
- const k=verificatore(f,e,l.s);if(!rv.ok){k.unshift(["er",rv.why+": destinatari "+f.dest+", la tua classe è "+myc.toUpperCase()+". Di solito non va inviata al gruppo della tua classe."]);setTimeout(()=>say("Attenzione: questa circolare non sembra riguardare la "+myc.toUpperCase()+". Destinatari: "+f.dest+"."),50)}const nw=k.filter(x=>x[0]!=="ok").length;
+ const k=verificatore(f,e,l.s);if(!rv.ok){k.unshift(["er",rv.why+(rv.prova?" («"+rv.prova+"»)":"")+". Di solito non va inviata al gruppo della tua classe."]);setTimeout(()=>say("Attenzione: "+rv.why+"."),50)}else if(rv.v==="verifica")k.unshift(["wa",rv.why+"."]);const nw=k.filter(x=>x[0]!=="ok").length;
  row("✅","Agente Verificatore",nw?nw+" punti da controllare (vedi sotto).":"Nessuna anomalia rilevata.",nw?"wa":"ok");
  row("🧠","Agente Sintetizzatore","Sunto in italiano semplice: "+sunto(l.s).length+" frasi chiave, senza burocratese."+(window.CURIT&&CURIT.sunto&&CURIT.sunto.verificato?" Riassunto AI verificato pronto nel riquadro 🧠 a parte.":""));
  row("✍️","Agente Redattore","Bozza WhatsApp pronta, con la tua firma.");
@@ -340,22 +340,61 @@ const ANN={1:"prim[ae]",2:"second[ae]",3:"terz[ae]",4:"quart[ae]",5:"quint[ae]"}
 const GEN=["oper","tecn","indi","serv","scuo","corso"];
 const stems=x=>(x||"").toLowerCase().replace(/[^a-zà-ú\s]/g," ").split(/\s+/).filter(w=>w.length>3&&!GEN.includes(w.slice(0,4))).map(w=>w.slice(0,4));
 function sameInd(a,b){const A=stems(a),B=stems(b);if(!B.length)return true;return A.some(x=>B.includes(x))}
-function rilevanza(text,cls,ind){
+/* Destinatari: legge dal testo (titolo o PDF) quali classi sono coinvolte.
+   Capisce codici (3AS, 3^A, 3° B, III A), anni (classi terze, 3^, triennio/biennio), sezioni (terze sez. A e B),
+   "tutte le classi" ed esclusioni ("ad eccezione delle quinte"). Ogni verdetto ha la frase che lo giustifica (prova). */
+const ORDN={prim:1,second:2,terz:3,quart:4,quint:5},ROMN={I:1,II:2,III:3,IV:4,V:5},ANNOME={1:"prime",2:"seconde",3:"terze",4:"quarte",5:"quinte"};
+const RX_EXC=/(?:ad\s+eccezione|esclus[aeio]\b|tranne|eccetto|non\s+coinvolt[ei])[^.;:]{0,90}/gi;
+const RX_TUTTI=/tutt[ei]\s+(?:le\s+classi|gli\s+(?:student|alunn)|le\s+famiglie)|intero\s+istituto|tutta\s+la\s+(?:scuola|comunit[àa]\s+scolastica)/i;
+function classiParse(w,o){ // aggiunge a o.codes / o.anni ciò che trova nel pezzo di testo w; true se ha trovato qualcosa
+ const n0=o.codes.size+o.anni.size;let m;
+ const ry=/\b(prim|second|terz|quart|quint)[ae]\b/gi;
+ while((m=ry.exec(w))){const y=ORDN[m[1].toLowerCase()];let rest=w.slice(m.index+m[0].length),s,secs=[];
+  while((s=rest.match(/^\s*(?:sez(?:ion[ei]|\.)?\s*|,\s*|e\s+|ed\s+|\/\s*|[-–]\s*)?(?!(?:OSS|ATA|FSL|PCT|DSA|BES|PEI|PDP|PON|UDA|IIS|ITC)(?![A-Z]))([A-Z]{1,3})(?![A-Za-zà-ú0-9'’]|\.[A-Z])/))){secs.push(s[1]);rest=rest.slice(s[0].length)}
+  if(secs.length)secs.forEach(x=>o.codes.add(y+x));else o.anni.add(y)}
+ const rc=/(?<![\wà-ú\/.,])(?:([1-5])\s?[\^°]?\s?|(III|II|IV|I|V)(?:\s?[\^°]\s?|\s))(?!(?:OSS|ATA|FSL|PCT|DSA|BES|PEI|PDP|PON|UDA|IIS|ITC)(?![A-Z]))([A-Z]{1,3})(?![A-Za-zà-ú0-9]|\.[A-Z])/g;
+ while((m=rc.exec(w)))o.codes.add((m[1]||ROMN[m[2]])+m[3]);
+ const rb=/(?<![\w.\/])([1-5])\s?[\^°](?!\s?[A-Z])/g;
+ while((m=rb.exec(w)))o.anni.add(+m[1]);
+ if(/triennio/i.test(w))[3,4,5].forEach(y=>o.anni.add(y));
+ if(/biennio/i.test(w))[1,2].forEach(y=>o.anni.add(y));
+ return o.codes.size+o.anni.size>n0}
+function classiIn(txt){
+ const o={codes:new Set(),anni:new Set(),tutti:false,ex:{codes:new Set(),anni:new Set()},win:[],exProva:""};
+ let t=" "+(txt||"").replace(/\s+/g," ")+" ",m;
+ RX_EXC.lastIndex=0;while((m=RX_EXC.exec(t))){if(classiParse(m[0],o.ex)&&!o.exProva)o.exProva=m[0].trim();t=t.slice(0,m.index)+" ".repeat(m[0].length)+t.slice(m.index+m[0].length)}
+ const rw=/\bclass[ei]\b|\bsezion[ei]\b|\btriennio\b|\bbiennio\b|\btutt[ei]\s+le\s+(?:prim|second|terz|quart|quint)e\b/gi,rw2=/\b(?:[dDaAnN]ell[ae]|[aA]ll[ae]|[dD]all[ae])\s+(?=(?:[1-5]\s?[\^°]?\s?|(?:III|II|IV|I|V)\s?[\^°]\s?)[A-Z])/g;
+ const hits=[...t.matchAll(rw),...t.matchAll(rw2)].sort((a,b)=>a.index-b.index);
+ for(m of hits){let w=t.slice(m.index,m.index+150);const c=w.slice(6).search(/;|\.\s+(?=[A-Z][a-zà-ú])|\s(?=(?:OGGETTO|Oggetto|Ai\s+docenti|Al\s+personale|Alla\s+DSGA|Al\s+DSGA|Al\s+sito)\b)/);if(c>=0)w=w.slice(0,c+6);
+  const one={codes:new Set(),anni:new Set()};if(classiParse(w,one)){one.codes.forEach(x=>o.codes.add(x));one.anni.forEach(x=>o.anni.add(x));o.win.push({w:w.trim(),...one})}}
+ // codici "attaccati" fuori contesto (es. "3AS" in una tabella): solo con 2-3 lettere, per non confondere sigle
+ const rs=/(?<![\wà-ú\/.,])([1-5])[\^°]?(?!(?:OSS|ATA|FSL|PCT|DSA|BES|PEI|PDP|PON|UDA|IIS|ITC)(?![A-Z]))([A-Z]{2,3})(?![A-Za-zà-ú0-9])/g;
+ while((m=rs.exec(t))){const k=m[1]+m[2];if(!o.codes.has(k)){o.codes.add(k);o.win.push({w:t.slice(Math.max(0,m.index-50),m.index+60).trim(),codes:new Set([k]),anni:new Set()})}}
+ o.tutti=RX_TUTTI.test(t);return o}
+const GENERALE=/sciopero|elezion|orario\s+(?:complet|delle\s+lezioni|definitiv|provvisori)|colloqui|ricevimento|calendario\s+scolastico|vacanz|chiusura|festivit|pagell|pagopa|assicurazion|libri\s+di\s+testo|comunica|deleghe|uscita\s+anticipata|ingresso|assenze|giustific/i;
+function rilevanza(text,cls,ind,opt){opt=opt||{};
  const t=lettore(text).s,f=filtro(t);
- if(f.soloStaff)return{ok:false,why:"Probabile solo personale"};
- let ok=true,why="Per tutte le famiglie";
- const m=(cls||"").trim().toUpperCase().replace(/[\s^°]/g,"").match(/^([1-5])([A-Z]{1,3})?$/);
- const al=(window.ALI||"").split(",").map(x=>x.trim().toLowerCase()).filter(x=>x.length>2);
- if(f.hasCl){
-  if(m){const y=m[1];let hit=al.some(a=>t.toLowerCase().includes(a)),mm;const re=new RegExp("class[ei]?[^.]{0,40}\\b"+ANN[y]+"\\b","gi");
-   while(!hit&&(mm=re.exec(t))){if(!/^\s+[A-Z]\b/.test(t.slice(mm.index+mm[0].length))){hit=true}}
-   if(!hit&&m[2])hit=new RegExp("(?<![A-Za-z0-9])"+y+"\\s?\\^?°?\\s?"+m[2]+"(?![A-Za-z0-9])","i").test(t);
-   if(!hit&&!m[2])hit=new RegExp("class[ei]?[^.]{0,40}(?<![0-9])"+y+"(?![0-9])","i").test(t);
-   ok=hit;why=hit?"Riguarda la tua classe":"Destinatari specifici, non la tua classe"}
-  else why="Destinatari specifici: imposta la tua classe per filtrare"}
- else if(f.restrizioni)why="Destinatari specifici";
- if(ok&&ind&&f.hasInd&&f.indTxt){if(sameInd(f.indTxt,ind)){if(!f.hasCl)why="Riguarda il tuo indirizzo"}else{ok=false;why="Riguarda un altro indirizzo"}}
- return{ok,why}}
+ if(f.soloStaff)return{ok:false,v:"staff",why:"Probabile solo personale"};
+ const c=classiIn(t),m=(cls||"").trim().toUpperCase().replace(/[\s^°]/g,"").match(/^([1-5])([A-Z]{1,3})?$/);
+ const al=(opt.ali!==undefined?opt.ali:(window.ALI||"")).split(",").map(x=>x.trim().toLowerCase()).filter(x=>x.length>2);
+ const C=[...c.codes].sort(),A=[...c.anni].filter(y=>!C.some(k=>k[0]==y)).sort();
+ const lst=[...A.map(y=>"tutte le "+ANNOME[y]),...C].join(", ");
+ const U=m?m[1]+(m[2]||""):"",y=m?+m[1]:0;
+ const pr=fn=>{const x=c.win.find(fn)||c.win[0];return x?x.w.slice(0,140):""};
+ let r;
+ if(m&&(c.ex.codes.has(U)||c.ex.anni.has(y)))r={ok:false,v:"altre",why:"La tua classe ("+U+") è esclusa",prova:c.exProva};
+ else if(C.length||A.length){
+  if(!m)r={ok:true,v:"verifica",why:"Per "+lst+": imposta la tua classe per filtrare",prova:pr(()=>1)};
+  else{const yc=C.filter(k=>k[0]==m[1]),hit=m[2]?c.codes.has(U):yc.length>0,alias=al.some(a=>t.toLowerCase().includes(a));
+   if(hit||alias)r={ok:true,v:"mia",why:"Riguarda la tua classe ("+U+")",prova:alias&&!hit?al.find(a=>t.toLowerCase().includes(a)):pr(x=>x.codes.has(U)||[...x.codes].some(k=>k[0]==m[1]))};
+   else if(c.anni.has(y)&&!yc.length)r={ok:true,v:"anno",why:"Riguarda tutte le "+ANNOME[y]+", anche la "+U,prova:pr(x=>x.anni.has(y))};
+   else r={ok:false,v:"altre",why:"È per "+lst+": non per la "+U,prova:pr(()=>1)}}}
+ else if(c.tutti)r={ok:true,v:"tutti",why:"Per tutte le classi"+(c.ex.codes.size||c.ex.anni.size?" (con esclusioni)":""),prova:(t.match(RX_TUTTI)||[""])[0]};
+ else if(opt.soloTitolo)r=GENERALE.test(t)?{ok:true,v:"tutti",why:"Probabilmente per tutte le classi (argomento generale; il PDF non l’ho letto)"}:{ok:true,v:"verifica",why:"Classi non indicate nel titolo: carica il PDF per sapere se riguarda la tua classe"};
+ else r={ok:true,v:"tutti",why:"Nessuna classe indicata: per tutte le famiglie"};
+ r.classi=lst;
+ if(r.ok&&r.v!=="mia"&&ind&&f.hasInd&&f.indTxt){if(sameInd(f.indTxt,ind)){if(r.v!=="anno")r.why="Riguarda il tuo indirizzo"}else{r.ok=false;r.v="altre";r.why="Riguarda un altro indirizzo ("+f.indTxt.split(" ").slice(0,4).join(" ")+")"}}
+ return r}
 const ofFam=tip=>!tip||!tip.length||tip.some(x=>/famigli|alunni/i.test(x));
 function agenda(items,cls,ind){const o=[],g=new Date();g.setHours(0,0,0,0);
  items.forEach(it=>{if(!it.text||!ofFam(it.tip)||!rilevanza(it.text,cls,ind).ok)return;const seen={};
@@ -370,7 +409,10 @@ function collega(items){const sw=/rettific|integrazion|annull|sostitu|aggiorname
   if(best&&bs>=5){a.rettDi={id:best.id,title:best.title};best.sostDa={id:a.id,title:a.title}}})}
 /*ENDPURE*/
 let D={items:[]},CUR=[],CI=0,TAB="mine",voiceOn=true;window.OWNER="";
-const relev=it=>{if(!ofFam(it.tip))return{ok:false,why:"Solo personale ("+it.tip.join(", ")+")"};const r=rilevanza(it.text||"",$("cls").value,$("ind").value);if(r.ok&&it.tip&&it.tip.length&&r.why==="Per tutte le famiglie")r.why="Per "+it.tip.filter(x=>x!=="Tutto il personale").join(", ");return r};
+const VICON={mia:"✅",anno:"✅",tutti:"👥",verifica:"🔍",altre:"🚫",staff:"🛑"};
+/* il titolo spesso dice le classi ("classe 1AS") anche quando il PDF no: lo unisco al testo se manca */
+const conTitolo=(it,tx)=>{tx=tx||"";const ti=it&&it.title?it.title.replace(/^Comunicazione n\. \d+:\s*/,""):"";return ti&&!tx.includes(ti.slice(0,40))?ti+". "+tx:tx};
+const relev=it=>{if(!ofFam(it.tip))return{ok:false,v:"staff",why:"Solo personale ("+it.tip.join(", ")+")"};const r=rilevanza(conTitolo(it,it.text),$("cls").value,$("ind").value,{soloTitolo:unread(it)});if(r.ok&&r.v==="tutti"&&it.tip&&it.tip.length&&/^Nessuna/.test(r.why))r.why="Per "+it.tip.filter(x=>x!=="Tutto il personale").join(", ");return r};
 const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k)||"";localStorage.setItem(k,v)}catch(e){return ""}};
 const clean=t=>t.replace(/[*_]/g,"").replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu,"");
 function log(t,c){const d=document.createElement("div");d.textContent=t;d.className=c||"";$("hlog").prepend(d);while($("hlog").children.length>6)$("hlog").lastChild.remove()}
@@ -413,8 +455,8 @@ function openUpload(it){window.UPIT=it||null;const ok=it&&/^https?:\/\//i.test(i
  say(it?"Tocca uno per scaricare la circolare, poi due per caricarla.":"Scegli il PDF della circolare.")}
 function card(x){const it=x.it,el=document.createElement("div");el.className="ag";
  const b=document.createElement("div"),w=document.createElement("div"),h=document.createElement("b"),sp=document.createElement("span"),bt=document.createElement("div");
- const unr=it.found>ls("ca_last");b.textContent=!it.text?"❓":x.r.ok?"📣":"🚫";h.textContent=(unr?"● ":"")+it.title;
- sp.textContent=(it.text?x.r.why+" — "+(it.sunto&&it.sunto.testo||sunto(lettore(it.text).s)[0]||"").slice(0,160):"Testo non leggibile (scansione): apri l’originale")+" · "+(it.type==="pdf"?"PDF":"pagina")+(it.status==="ocr"?" (letto con OCR: ricontrolla)":"")+(it.status==="titolo"?" · solo titolo: tocca «📄 Carica PDF»":"")+(it.status==="caricata"?" · 📄 caricata da te":"")+(it.sunto?" · 🤖✓ sunto verificato":"")+(it.rettDi?" · 🔁 rettifica di "+it.rettDi.title.replace(/^Comunicazione n\. (\d+).*/,"n. $1"):"")+(it.sostDa?" · ⚠ aggiornata da "+it.sostDa.title.replace(/^Comunicazione n\. (\d+).*/,"n. $1"):"")+" · "+it.found;
+ const unr=it.found>ls("ca_last");b.textContent=!it.text?"❓":VICON[x.r.v]||(x.r.ok?"📣":"🚫");h.textContent=(unr?"● ":"")+it.title;
+ sp.textContent=(it.text?x.r.why+(x.r.prova&&it.status==="caricata"?" («"+x.r.prova.slice(0,90)+"»)":"")+" — "+(it.sunto&&it.sunto.testo||sunto(lettore(it.text).s)[0]||"").slice(0,160):"Testo non leggibile (scansione): apri l’originale")+" · "+(it.type==="pdf"?"PDF":"pagina")+(it.status==="ocr"?" (letto con OCR: ricontrolla)":"")+(it.status==="titolo"?" · solo titolo: tocca «📄 Carica PDF»":"")+(it.status==="caricata"?" · 📄 caricata da te":"")+(it.sunto?" · 🤖✓ sunto verificato":"")+(it.rettDi?" · 🔁 rettifica di "+it.rettDi.title.replace(/^Comunicazione n\. (\d+).*/,"n. $1"):"")+(it.sostDa?" · ⚠ aggiornata da "+it.sostDa.title.replace(/^Comunicazione n\. (\d+).*/,"n. $1"):"")+" · "+it.found;
  bt.className="btns";const a=document.createElement("a");a.href=/^https?:\/\//i.test(it.url||"")?it.url:"#";a.target="_blank";a.rel="noopener";a.textContent="Originale";bt.append(a);
  if(it.text){const g=document.createElement("button");g.textContent="Prepara messaggio";g.onclick=()=>prep(it);bt.append(g)}
  if(unread(it)){const u=document.createElement("button");u.className="sec";u.textContent="📄 Carica PDF";u.onclick=()=>openUpload(it);bt.append(u)}
