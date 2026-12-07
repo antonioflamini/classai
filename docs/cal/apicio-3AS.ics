@@ -66,6 +66,54 @@ DESCRIPTION:Comunicazione n. 171: Chiusura Istituto e sospensione delle att
 URL:https://web.spaggiari.eu/sdg2/Documenti/RMII0123/897f6id5n2
 END:VEVENT
 BEGIN:VEVENT
+UID:944b34adc90a242ca46f@classai
+DTSTAMP:20261207T000000Z
+DTSTART;VALUE=DATE:20261209
+DTEND;VALUE=DATE:20261210
+SUMMARY:📅 n. 201 – Chiusura del plesso scolastico di via Orsenigo\, Ne
+ ttuno mercoledì 9 dicembre 2026 per inte
+DESCRIPTION:Comunicazione n. 201: Chiusura del plesso scolastico di via Ors
+ enigo\, Nettuno mercoledì 9 dicembre 2026 per interruzione del flusso id
+ rico\nhttps://web.spaggiari.eu/sdg2/Documenti/RMII0123/attsibcu10
+URL:https://web.spaggiari.eu/sdg2/Documenti/RMII0123/attsibcu10
+END:VEVENT
+BEGIN:VEVENT
+UID:1930593f52f94daab372@classai
+DTSTAMP:20261207T000000Z
+DTSTART;VALUE=DATE:20261209
+DTEND;VALUE=DATE:20261210
+SUMMARY:📅 n. 198 – Partecipazione all’evento “La Partita dei Gigan
+ ti” 09 dicembre 2026
+DESCRIPTION:Comunicazione n. 198: Partecipazione all’evento “La Partita
+  dei Giganti” 09 dicembre 2026\nhttps://web.spaggiari.eu/sdg2/Documenti/
+ RMII0123/3ob67ns0f2
+URL:https://web.spaggiari.eu/sdg2/Documenti/RMII0123/3ob67ns0f2
+END:VEVENT
+BEGIN:VEVENT
+UID:41e7345e99ddeb95b9f3@classai
+DTSTAMP:20261207T000000Z
+DTSTART;VALUE=DATE:20261210
+DTEND;VALUE=DATE:20261211
+SUMMARY:📅 n. 200 – Indicazioni operative Evento “Cena di beneficenza
+ ” – Comitato per la lotta contro il cancro
+DESCRIPTION:Comunicazione n. 200: Indicazioni operative Evento “Cena di b
+ eneficenza” – Comitato per la lotta contro il cancro - del 10 dicembre
+  2026\nhttps://web.spaggiari.eu/sdg2/Documenti/RMII0123/hv79734uvu
+URL:https://web.spaggiari.eu/sdg2/Documenti/RMII0123/hv79734uvu
+END:VEVENT
+BEGIN:VEVENT
+UID:854c333b2406dc735a57@classai
+DTSTAMP:20261207T000000Z
+DTSTART;VALUE=DATE:20261211
+DTEND;VALUE=DATE:20261212
+SUMMARY:📅 n. 199 – Iniziativa natalizia presso la RSA 'La Teresiana' 
+ – 11 dicembre 2026
+DESCRIPTION:Comunicazione n. 199: Iniziativa natalizia presso la RSA 'La Te
+ resiana' – 11 dicembre 2026\nhttps://web.spaggiari.eu/sdg2/Documenti/RMI
+ I0123/l10gkuptof
+URL:https://web.spaggiari.eu/sdg2/Documenti/RMII0123/l10gkuptof
+END:VEVENT
+BEGIN:VEVENT
 UID:46d577c595b832004c30@classai
 DTSTAMP:20261207T000000Z
 DTSTART;VALUE=DATE:20261215
