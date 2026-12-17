@@ -78,6 +78,18 @@ DESCRIPTION:Comunicazione n. 213: Indicazioni operative evento Open day 16
 URL:https://web.spaggiari.eu/sdg2/Documenti/RMII0123/hml6b7vqq1
 END:VEVENT
 BEGIN:VEVENT
+UID:c7d84d37bc06f8e888a0@classai
+DTSTAMP:20261217T000000Z
+DTSTART;VALUE=DATE:20261217
+DTEND;VALUE=DATE:20261218
+SUMMARY:📅 n. 219 – Chiusura cancello principale di via Nerone – 17 d
+ icembre 2026
+DESCRIPTION:Comunicazione n. 219: Chiusura cancello principale di via Neron
+ e – 17 dicembre 2026\nhttps://web.spaggiari.eu/sdg2/Documenti/RMII0123/5
+ ph7f9e7il
+URL:https://web.spaggiari.eu/sdg2/Documenti/RMII0123/5ph7f9e7il
+END:VEVENT
+BEGIN:VEVENT
 UID:ef1e04f8ec4e681e5dd7@classai
 DTSTAMP:20261217T000000Z
 DTSTART;VALUE=DATE:20261217
